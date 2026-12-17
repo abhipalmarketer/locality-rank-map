@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locality Rank Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F5F6; --surface:#FFFFFF; --ink:#14212A; --muted:#566873; --line:#D5DEE3;
+  --accent:#0B6477; --accent-ink:#FFFFFF;
+  --good:#17724B; --good-bg:#D3EEE0; --mid:#8A5A0B; --mid-bg:#F8E7C4;
+  --bad:#A63224; --bad-bg:#F6D6D1; --none-bg:#E6EBEE;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0F181E; --surface:#17232B; --ink:#E6EEF2; --muted:#93A5B0; --line:#2A3A44;
+    --accent:#4DB6C8; --accent-ink:#06222A;
+    --good:#7FDDB0; --good-bg:#1B4636; --mid:#F0B94D; --mid-bg:#4A3A15;
+    --bad:#F59C8F; --bad-bg:#52221C; --none-bg:#22313A;
+  }
+}
+*{box-sizing:border-box}
+html{font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.5}
+body{margin:0;font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-columns:350px minmax(0,1fr);gap:0;min-height:100vh;max-width:1400px;margin:0 auto}
+.panel{padding:28px 24px 40px;border-right:1px solid var(--line);background:var(--surface)}
+main{padding:28px 32px 60px;min-width:0}
+h1{font-size:1.6rem;line-height:1.15;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:1.15rem;margin:40px 0 4px;letter-spacing:-.005em}
+.lede{color:var(--muted);margin:0 0 22px;font-size:.95rem}
+.hint{color:var(--muted);font-size:.9rem;margin:0 0 14px;max-width:70ch}
+label,.lbl{display:block;font-weight:600;font-size:.88rem;margin:16px 0 5px}
+.sub{font-weight:400;color:var(--muted)}
+input[type=text],input[type=password],textarea,select{
+  width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:.93rem}
+textarea{min-height:96px;resize:vertical}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.row>button{flex:0 0 auto}
+.checks{display:flex;gap:16px;flex-wrap:wrap}
+.checks label{display:flex;align-items:center;gap:6px;font-weight:500;margin:0}
+.checks.types{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.check1{display:flex;align-items:center;gap:8px;font-weight:500;margin:12px 0 0}
+button{font:inherit;font-weight:600;border-radius:6px;padding:9px 14px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);width:100%;padding:12px;margin-top:20px}
+button.ghost{background:transparent}
+button:disabled{opacity:.55;cursor:not-allowed}
+.estimate{font-size:.85rem;color:var(--muted);margin:14px 0 0}
+.privacy{font-size:.8rem;color:var(--muted);margin-top:18px}
+#notice:empty{display:none}
+#notice{padding:12px 14px;border-radius:6px;margin-bottom:20px;background:var(--mid-bg);color:var(--ink);border-left:4px solid var(--mid)}
+#notice.error{background:var(--bad-bg);border-left-color:var(--bad)}
+.empty{max-width:62ch;padding-top:40px}
+.empty h2{font-size:1.5rem;margin-top:0}
+.empty ol{padding-left:20px;color:var(--muted)}
+.empty li{margin:6px 0}
+.progress{height:6px;background:var(--none-bg);border-radius:3px;overflow:hidden;margin:6px 0 6px}
+.bar{height:100%;width:0;background:var(--accent);transition:width .2s}
+@media (prefers-reduced-motion: reduce){.bar{transition:none}}
+.demo{padding:10px 14px;background:var(--mid-bg);border-left:4px solid var(--mid);border-radius:6px;margin-bottom:18px;font-weight:500}
+.headline{font-size:1.45rem;line-height:1.3;margin:0 0 22px;max-width:46ch;letter-spacing:-.01em;font-weight:600}
+.stats{display:flex;flex-wrap:wrap;margin:0 0 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stats div{flex:1 1 140px;padding:14px 16px 14px 0}
+.stats dt{font-size:.85rem;color:var(--muted)}
+.stats dd{margin:0;font-size:1.9rem;font-weight:700;line-height:1.2}
+.scroll{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--muted);font-size:.85rem}
+.map{border-collapse:separate;border-spacing:4px;width:auto}
+.map th,.map td{border:0;padding:0}
+.map thead th{text-align:center;padding:0 0 4px;white-space:normal;min-width:84px;font-size:.8rem;vertical-align:bottom;line-height:1.25}
+.map tbody th{padding-right:14px;color:var(--ink);font-size:.95rem}
+.cell{display:flex;align-items:center;justify-content:center;min-width:78px;height:50px;border-radius:6px;font-weight:700;font-size:1.1rem}
+.good{background:var(--good-bg);color:var(--good)}
+.mid{background:var(--mid-bg);color:var(--mid)}
+.bad{background:var(--bad-bg);color:var(--bad)}
+.none{background:var(--none-bg);color:var(--muted)}
+.pill{display:inline-block;min-width:44px;text-align:center;padding:2px 8px;border-radius:4px;font-weight:600}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:.85rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.sov{list-style:none;margin:10px 0 0;padding:0;max-width:640px}
+.sov li{display:grid;grid-template-columns:150px 1fr 56px;gap:12px;align-items:center;margin:10px 0}
+.sov .track{height:16px;background:var(--none-bg);border-radius:3px;overflow:hidden}
+.sov .fill{height:100%;background:var(--muted);opacity:.55}
+.sov li.me .fill{background:var(--accent);opacity:1}
+.sov li.me .nm{font-weight:700}
+.sov .pc{text-align:right;font-weight:600}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.toolbar h2{margin:40px 0 4px}
+details summary{cursor:pointer;color:var(--accent);font-weight:600}
+.top{white-space:normal;min-width:340px;max-width:440px;margin:8px 0 0;padding:0;list-style:none}
+.top li{margin:0 0 8px;font-size:.85rem;line-height:1.35}
+.top a{color:var(--accent)}
+.path{max-width:200px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:bottom}
+td a{color:var(--accent)}
+@media (max-width:920px){
+  .app{grid-template-columns:1fr}
+  .panel{border-right:0;border-bottom:1px solid var(--line)}
+  main{padding:24px 18px 60px}
+  .sov li{grid-template-columns:110px 1fr 48px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="panel" aria-label="Settings">
+  <h1>Locality Rank Map</h1>
+  <p class="lede">Checks Google for every locality and property type you list, then shows where your site ranks against other portals.</p>
+
+  <label for="apiKey">Serper.dev API key</label>
+  <input id="apiKey" type="password" autocomplete="off" placeholder="Paste your key">
+  <label class="check1"><input id="remember" type="checkbox"> Remember the key on this device</label>
+
+  <label for="city">City <span class="sub">(then click Find location)</span></label>
+  <div class="row">
+    <input id="city" type="text" value="Ahmedabad">
+    <button type="button" id="findLoc" class="ghost">Find location</button>
+  </div>
+
+  <label for="location">Google location <span class="sub">(where the search is made from)</span></label>
+  <input id="location" type="text" value="Ahmedabad, Gujarat, India">
+
+  <label for="intent">Rent or buy</label>
+  <select id="intent">
+    <option value="rent">For rent</option>
+    <option value="buy">For sale</option>
+    <option value="both">Both rent and sale</option>
+  </select>
+
+  <label for="pattern">Keyword pattern <span class="sub">(use {type}, {locality}, {city})</span></label>
+  <input id="pattern" type="text" value="{type} in {locality} {city}">
+
+  <label for="localities">Localities <span class="sub">(one per line)</span></label>
+  <textarea id="localities">Bopal
+Prahlad Nagar
+Satellite
+Thaltej
+Gota
+Chandkheda
+Maninagar
+Vastrapur</textarea>
+
+  <div class="lbl">Property types</div>
+  <div class="checks types" id="types">
+    <label><input type="checkbox" value="flat" checked> Flat or apartment</label>
+    <label><input type="checkbox" value="floor"> Builder floor</label>
+    <label><input type="checkbox" value="house" checked> Independent house</label>
+    <label><input type="checkbox" value="villa"> Villa</label>
+    <label><input type="checkbox" value="plot"> Plot or land</label>
+    <label><input type="checkbox" value="shop" checked> Shop</label>
+    <label><input type="checkbox" value="office" checked> Office space</label>
+    <label><input type="checkbox" value="warehouse"> Warehouse</label>
+    <label><input type="checkbox" value="pg"> PG (rent only)</label>
+  </div>
+
+  <label for="myDomain">Your site</label>
+  <input id="myDomain" type="text" value="99acres.com">
+
+  <label for="competitors">Competitors <span class="sub">(one per line)</span></label>
+  <textarea id="competitors">magicbricks.com
+housing.com
+nobroker.in
+squareyards.com</textarea>
+
+  <label for="depth">How deep to look</label>
+  <select id="depth">
+    <option value="10">Top 10 results</option>
+    <option value="20">Top 20 results</option>
+  </select>
+
+  <label class="check1"><input id="demo" type="checkbox"> Use sample data (no API key, no credits)</label>
+
+  <p class="estimate" id="estimate"></p>
+  <button type="button" id="run" class="primary">Run check</button>
+  <button type="button" id="stop" class="ghost" hidden style="width:100%;margin-top:10px">Stop</button>
+  <p class="privacy">Your key stays in this browser and is sent only to google.serper.dev.</p>
+</aside>
+
+<main>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <div id="progressWrap" hidden>
+    <div class="progress"><div class="bar" id="bar"></div></div>
+    <p class="hint" id="progressText"></p>
+  </div>
+
+  <section class="empty" id="empty">
+    <h2>See where you win and where you lose, locality by locality</h2>
+    <p class="hint">Most rank trackers show one keyword at a time. This one checks a whole city grid, so you can see which localities and property types need attention first.</p>
+    <ol>
+      <li>Add your Serper.dev key, or tick sample data to preview the tool.</li>
+      <li>List the localities and property types you care about.</li>
+      <li>Run the check and read the rank map.</li>
+    </ol>
+  </section>
+
+  <section id="report" hidden>
+    <div class="demo" id="demoBanner" hidden>Sample data. These positions are made up to show how the report looks. They are not real rankings.</div>
+    <p class="headline" id="headline"></p>
+    <p class="hint" id="checkedFrom"></p>
+    <dl class="stats" id="stats"></dl>
+
+    <h2>Rank map</h2>
+    <p class="hint">Your Google position for each locality and property type. Lower is better.</p>
+    <div class="scroll" id="map"></div>
+    <div class="legend">
+      <span><i class="good"></i>Top 3</span>
+      <span><i class="mid"></i>Position 4 and below, still in the results</span>
+      <span><i class="bad"></i>Not in the results</span>
+      <span><i class="none"></i>Search failed</span>
+    </div>
+
+    <h2>Share of voice</h2>
+    <p class="hint">Estimated share of clicks among the sites you track, using a standard click curve by position (position 1 gets the most). Search volume is not used, so every keyword counts equally.</p>
+    <ul class="sov" id="sov"></ul>
+
+    <h2>Where to look first</h2>
+    <p class="hint">Searches where you are missing or at least 3 positions behind a competitor.</p>
+    <div class="scroll" id="gaps"></div>
+
+    <div class="toolbar">
+      <h2>All results</h2>
+      <button type="button" id="export">Download CSV</button>
+    </div>
+    <div class="scroll" id="table"></div>
+  </section>
+</main>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(s){ return document.querySelector(s); };
+var store = {
+  get:function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set:function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+  del:function(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+var CTR = [0.28,0.15,0.11,0.08,0.07,0.05,0.04,0.03,0.03,0.02];
+var TYPES = {
+  flat:{label:'Flat or apartment',rent:'flat for rent',buy:'flat for sale'},
+  floor:{label:'Builder floor',rent:'builder floor for rent',buy:'builder floor for sale'},
+  house:{label:'Independent house',rent:'independent house for rent',buy:'independent house for sale'},
+  villa:{label:'Villa',rent:'villa for rent',buy:'villa for sale'},
+  plot:{label:'Plot or land',rent:'plot for rent',buy:'plot for sale'},
+  shop:{label:'Shop',rent:'shop for rent',buy:'shop for sale'},
+  office:{label:'Office space',rent:'office space for rent',buy:'office space for sale'},
+  warehouse:{label:'Warehouse',rent:'warehouse for rent',buy:'warehouse for sale'},
+  pg:{label:'PG',rent:'pg',buy:null}
+};
+var INTENT_LABEL = {rent:'Rent',buy:'Sale'};
+var S = null;      // snapshot of the last run
+var running = false;
+var stopFlag = false;
+
+function esc(s){ return String(s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function lines(t){ return t.split('\n').map(function(s){ return s.trim(); }).filter(Boolean); }
+function normDomain(d){ return d.toLowerCase().trim().replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/\/.*$/,''); }
+function weight(p){ if(p==null) return 0; return p<=10 ? CTR[p-1] : 0.01; }
+function hostMatch(link,domain){
+  try{ var h=new URL(link).hostname.toLowerCase().replace(/^www\./,''); return h===domain||h.slice(-(domain.length+1))==='.'+domain; }
+  catch(e){ return false; }
+}
+function say(msg,isError){
+  var n=$('#notice'); n.textContent=msg||''; n.className=isError?'error':'';
+}
+
+// ---------- settings ----------
+function readConfig(){
+  var types=[].slice.call(document.querySelectorAll('#types input:checked')).map(function(i){ return i.value; });
+  var my=normDomain($('#myDomain').value);
+  var comps=lines($('#competitors').value).map(normDomain).filter(function(d,i,a){ return d && d!==my && a.indexOf(d)===i; });
+  return {
+    city:$('#city').value.trim(), location:$('#location').value.trim(), pattern:$('#pattern').value.trim(),
+    localities:lines($('#localities').value), types:types, intent:$('#intent').value, my:my, comps:comps,
+    depth:parseInt($('#depth').value,10), demo:$('#demo').checked, key:$('#apiKey').value.trim()
+  };
+}
+function buildJobs(c){
+  var jobs=[], seen={}, intents=c.intent==='both'?['rent','buy']:[c.intent];
+  c.localities.forEach(function(loc){
+    c.types.forEach(function(t){
+      intents.forEach(function(it){
+        var phrase=TYPES[t]&&TYPES[t][it]; if(!phrase) return;
+        var q=c.pattern.replace(/\{type\}/g,phrase).replace(/\{locality\}/g,loc).replace(/\{city\}/g,c.city).replace(/\s+/g,' ').trim();
+        if(!seen[q]){ seen[q]=1; jobs.push({locality:loc,type:t,intent:it,col:t+'|'+it,typeLabel:TYPES[t].label,q:q}); }
+      });
+    });
+  });
+  return jobs;
+}
+function saveSettings(c){
+  store.set('lrm.cfg',JSON.stringify({
+    city:c.city,location:c.location,pattern:c.pattern,intent:c.intent,
+    localities:$('#localities').value,types:c.types,my:$('#myDomain').value,comps:$('#competitors').value,depth:c.depth
+  }));
+  if($('#remember').checked) store.set('lrm.key',c.key); else store.del('lrm.key');
+}
+function loadSettings(){
+  var key=store.get('lrm.key');
+  if(key){ $('#apiKey').value=key; $('#remember').checked=true; }
+  var raw=store.get('lrm.cfg'); if(!raw) return;
+  try{
+    var c=JSON.parse(raw);
+    $('#city').value=c.city||''; $('#location').value=c.location||''; $('#pattern').value=(c.pattern&&c.pattern.indexOf('{bhk}')<0)?c.pattern:'{type} in {locality} {city}';
+    if(c.intent) $('#intent').value=c.intent; $('#localities').value=c.localities||'';
+    $('#myDomain').value=c.my||''; $('#competitors').value=c.comps||''; $('#depth').value=String(c.depth||10);
+    if(c.types) [].forEach.call(document.querySelectorAll('#types input'),function(i){ i.checked=c.types.indexOf(i.value)>-1; });
+  }catch(e){}
+}
+function updateEstimate(){
+  var c=readConfig(), n=buildJobs(c).length;
+  $('#estimate').textContent = n
+    ? n+' searches will run. Serper charges credits per search, and asking for 20 results can cost more than 10.'
+    : 'Add at least one locality and one property type.';
+}
+
+// ---------- locality suggestions ----------
+var CITY_ALIASES = {gurugram:'gurgaon',bengaluru:'bangalore','new delhi':'delhi','delhi ncr':'delhi',bombay:'mumbai',madras:'chennai',calcutta:'kolkata','greater noida west':'greater noida','noida extension':'noida'};
+var CITY_LOCALITIES = {
+  noida:['Sector 62','Sector 137','Sector 150','Sector 75','Sector 76','Sector 78','Sector 121','Sector 128','Sector 44','Sector 50','Sector 18','Sector 168','Sector 93','Sector 100','Noida Extension'],
+  'greater noida':['Greater Noida West','Alpha 1','Alpha 2','Beta 1','Beta 2','Gamma 1','Gamma 2','Delta 1','Delta 2','Pi 1','Chi 5','Omega 1','Zeta 1','Knowledge Park 3','Techzone 4'],
+  delhi:['Dwarka','Rohini','Saket','Vasant Kunj','Janakpuri','Pitampura','Lajpat Nagar','Mayur Vihar','Laxmi Nagar','Karol Bagh','Greater Kailash','Uttam Nagar','Paschim Vihar','Model Town','Mukherjee Nagar'],
+  gurgaon:['Sector 56','Golf Course Road','Golf Course Extension Road','Sohna Road','Dwarka Expressway','Sector 82','Sector 49','Sector 67','Sector 65','DLF Phase 3','Sushant Lok','South City 1','MG Road','New Gurgaon','Manesar'],
+  ghaziabad:['Indirapuram','Vaishali','Raj Nagar Extension','Crossings Republik','Vasundhara','Kaushambi','Siddharth Vihar','Vijay Nagar','Mohan Nagar','Shalimar Garden','Govindpuram','Kavi Nagar','Nehru Nagar','Sahibabad','Loni'],
+  faridabad:['Sector 15','Sector 21C','Sector 86','Greater Faridabad','NIT Faridabad','Neharpar','Sector 82','Sector 37','Sector 16','Ballabgarh','Old Faridabad','Sector 28','Sector 31','Sector 88','Sector 75'],
+  mumbai:['Andheri West','Andheri East','Powai','Bandra West','Goregaon West','Malad West','Borivali West','Kandivali East','Chembur','Worli','Dadar','Mulund West','Vikhroli','Kurla','Ghatkopar'],
+  'navi mumbai':['Kharghar','Panvel','Vashi','Nerul','Airoli','Ulwe','Kamothe','Belapur','Seawoods','Taloja','Koparkhairane','Dronagiri','Sanpada','Ghansoli','Kalamboli'],
+  thane:['Ghodbunder Road','Kolshet Road','Majiwada','Manpada','Hiranandani Estate','Kasarvadavali','Balkum','Naupada','Vartak Nagar','Wagle Estate','Kalwa','Mumbra','Pokhran Road','Waghbil','Dombivli'],
+  bangalore:['Whitefield','Electronic City','Sarjapur Road','HSR Layout','Koramangala','Indiranagar','Marathahalli','Bellandur','Hebbal','Yelahanka','JP Nagar','Jayanagar','BTM Layout','Banashankari','Kanakapura Road'],
+  hyderabad:['Gachibowli','Kondapur','Madhapur','Kukatpally','Miyapur','Financial District','Hitech City','Manikonda','Narsingi','Bachupally','Kokapet','Banjara Hills','Jubilee Hills','Uppal','LB Nagar'],
+  pune:['Hinjewadi','Wakad','Baner','Kharadi','Hadapsar','Viman Nagar','Kothrud','Pimple Saudagar','Balewadi','Aundh','Wagholi','Magarpatta','Undri','Kondhwa','Pimpri Chinchwad'],
+  chennai:['Velachery','OMR','Porur','Tambaram','Anna Nagar','Adyar','Medavakkam','Sholinganallur','Perungudi','T Nagar','Guindy','Chromepet','Pallavaram','Thiruvanmiyur','Perumbakkam'],
+  kolkata:['New Town','Salt Lake','Rajarhat','Behala','Garia','Tollygunge','Dum Dum','Howrah','Baguiati','Kasba','Ballygunge','Jadavpur','Barasat','Santoshpur','Joka'],
+  ahmedabad:['Bopal','Prahlad Nagar','Satellite','Thaltej','Gota','Chandkheda','Maninagar','Vastrapur','South Bopal','Shela','SG Highway','Naranpura','Navrangpura','Science City','Bodakdev'],
+  jaipur:['Mansarovar','Vaishali Nagar','Malviya Nagar','Jagatpura','Tonk Road','Ajmer Road','C Scheme','Sodala','Vidhyadhar Nagar','Jhotwara','Bani Park','Sanganer','Pratap Nagar','Raja Park','Sirsi Road'],
+  lucknow:['Gomti Nagar','Gomti Nagar Extension','Indira Nagar','Alambagh','Aliganj','Jankipuram','Chinhat','Rajajipuram','Sushant Golf City','Kanpur Road','Hazratganj','Vikas Nagar','Mahanagar','Aashiana','Faizabad Road'],
+  chandigarh:['Sector 22','Sector 35','Sector 43','Sector 17','Sector 44','Sector 34','Sector 20','Manimajra','Industrial Area Phase 1','Mohali','Zirakpur','Panchkula','Sector 70 Mohali','Kharar','New Chandigarh'],
+  indore:['Vijay Nagar','Bhawarkua','Palasia','Rau','AB Road','Scheme 78','Scheme 54','Mahalaxmi Nagar','Super Corridor','Bypass Road','Rajendra Nagar','Saket Nagar','Nipania','Sudama Nagar','Bicholi Mardana'],
+  nagpur:['Dharampeth','Manish Nagar','Besa','Wardha Road','Hingna','Mihan','Trimurti Nagar','Sadar','Sitabuldi','Ramdaspeth','Pratap Nagar','Narendra Nagar','Kharbi','Jaitala','Koradi Road'],
+  surat:['Vesu','Adajan','Pal','Citylight','Piplod','Althan','Varachha','Katargam','Dumas Road','Ghod Dod Road','Udhna','Jahangirpura','Bhatar','Pal Gam','Sarthana'],
+  vadodara:['Alkapuri','Gotri','Akota','Manjalpur','Vasna','Karelibaug','Waghodia Road','Tarsali','Harni','Sama','Subhanpura','Fatehgunj','Makarpura','Ajwa Road','Bhayli']
+};
+var CITY_LOCATIONS = {
+  noida:'Noida, Uttar Pradesh, India','greater noida':'Greater Noida, Uttar Pradesh, India',delhi:'Delhi, India',
+  gurgaon:'Gurugram, Haryana, India',ghaziabad:'Ghaziabad, Uttar Pradesh, India',faridabad:'Faridabad, Haryana, India',
+  mumbai:'Mumbai, Maharashtra, India','navi mumbai':'Navi Mumbai, Maharashtra, India',thane:'Thane, Maharashtra, India',
+  bangalore:'Bengaluru, Karnataka, India',hyderabad:'Hyderabad, Telangana, India',pune:'Pune, Maharashtra, India',
+  chennai:'Chennai, Tamil Nadu, India',kolkata:'Kolkata, West Bengal, India',ahmedabad:'Ahmedabad, Gujarat, India',
+  jaipur:'Jaipur, Rajasthan, India',lucknow:'Lucknow, Uttar Pradesh, India',chandigarh:'Chandigarh, India',
+  indore:'Indore, Madhya Pradesh, India',nagpur:'Nagpur, Maharashtra, India',surat:'Surat, Gujarat, India',
+  vadodara:'Vadodara, Gujarat, India'
+};
+function cityKey(name){
+  var k=String(name||'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  return CITY_ALIASES[k]||k;
+}
+function curatedFor(name){ return CITY_LOCALITIES[cityKey(name)]||null; }
+function curatedLocFor(name){ return CITY_LOCATIONS[cityKey(name)]||null; }
+
+// ---------- location lookup (OpenStreetMap) ----------
+function osmLocalities(nom){
+  var id=null;
+  if(nom.osm_type==='relation') id=3600000000+Number(nom.osm_id);
+  else if(nom.osm_type==='way') id=2400000000+Number(nom.osm_id);
+  if(id===null) return Promise.reject(new Error('no area'));
+  var q='[out:json][timeout:25];area('+id+')->.a;(node["place"~"^(suburb|neighbourhood|quarter)$"](area.a);way["place"~"^(suburb|neighbourhood|quarter)$"](area.a););out tags 200;';
+  return fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      var rank={suburb:0,quarter:1,neighbourhood:2}, seen={}, items=[];
+      (j.elements||[]).forEach(function(e){
+        var t=e.tags||{}, nm=t['name:en']||t.name; if(!nm) return;
+        var key=nm.toLowerCase(); if(seen[key]) return; seen[key]=1;
+        var score=(rank[t.place]||0)*10-((t.wikidata||t.wikipedia)?5:0);
+        items.push({nm:nm,score:score});
+      });
+      items.sort(function(a,b){ return a.score-b.score; });
+      return items.slice(0,15).map(function(x){ return x.nm; });
+    });
+}
+function cityChanged(){
+  var cl=curatedLocFor($('#city').value);
+  if(cl){
+    $('#location').value=cl;
+    say('Google location set to '+cl+'. Click Find location to also fill the localities.');
+  }
+}
+async function findLocation(){
+  var city=$('#city').value.trim(); if(!city){ say('Type a city first.',true); return; }
+  var btn=$('#findLoc'); btn.disabled=true; say('Looking up…');
+  var cl=curatedLocFor(city), list=curatedFor(city), source=list?'curated':'', nom=null, locOk=false;
+  if(cl){ $('#location').value=cl; locOk=true; }
+  else {
+    try{
+      var res=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&q='+encodeURIComponent(city));
+      var r=await res.json();
+      if(r.length){
+        nom=r[0]; var a=nom.address||{};
+        var name=a.city||a.town||a.village||a.state_district||nom.name;
+        $('#location').value=[name,a.state,a.country].filter(Boolean).join(', ');
+        locOk=true;
+      }
+    }catch(e){}
+  }
+  if(!list && nom){
+    say('Looking up localities…');
+    try{ list=await osmLocalities(nom); source='osm'; }catch(e){ list=null; }
+  }
+  var locNote=locOk?'':' The Google location could not be looked up, so please type it yourself, for example “Pune, Maharashtra, India”.';
+  var where=locOk?' Google location set to '+$('#location').value+'.':'';
+  if(list && list.length){
+    $('#localities').value=list.join('\n'); updateEstimate();
+    if(source==='curated') say('Filled '+list.length+' popular localities for '+city+'.'+where+' Edit the list if you want different ones.', false);
+    else say('Loaded '+list.length+' localities from OpenStreetMap.'+where+' Please review the list before running, because some may be small or unfamiliar.'+locNote, !locOk);
+  } else {
+    say('Could not find a localities list for '+city+'.'+where+' Type the localities yourself, one per line.'+locNote,true);
+  }
+  btn.disabled=false;
+}
+
+// ---------- searching ----------
+function serper(job,c){
+  var body={q:job.q,gl:'in',hl:'en',num:c.depth};
+  if(c.location) body.location=c.location;
+  return fetch('https://google.serper.dev/search',{
+    method:'POST',headers:{'X-API-KEY':c.key,'Content-Type':'application/json'},body:JSON.stringify(body)
+  }).then(function(res){
+    if(res.status===401||res.status===403){ var e=new Error('Serper rejected the API key (status '+res.status+'). Check the key and your remaining credits.'); e.fatal=true; throw e; }
+    if(!res.ok) throw new Error('Serper returned status '+res.status);
+    return res.json();
+  },function(){
+    var e=new Error('Could not reach Serper. Check your internet connection, and open this file in Chrome or Edge.'); e.net=true; throw e;
+  });
+}
+function hash(str){ var h=2166136261; for(var i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function rng(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; var t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function demoSearch(job,c,domains){
+  var r=rng(hash(job.q)), used={}, organic=[];
+  domains.forEach(function(d,i){
+    var strength = i===0 ? 0.62 : 0.5+((hash(d)%40)/100);
+    if(r()<strength){
+      var p=1+Math.floor(Math.pow(r(),1.5)*c.depth);
+      while(used[p] && p<=c.depth) p++;
+      if(p<=c.depth){ used[p]=1; organic.push({position:p,link:'https://'+d+'/sample'}); }
+    }
+  });
+  return Promise.resolve({organic:organic});
+}
+function hostOf(link){ try{ return new URL(link).hostname.toLowerCase().replace(/^www\./,''); }catch(e){ return ''; } }
+function analyse(data,domains){
+  var pos={}, top=[]; domains.forEach(function(d){ pos[d]=null; });
+  (data.organic||[]).forEach(function(o,i){
+    var p=o.position||(i+1);
+    top.push({pos:p,host:hostOf(o.link||''),link:o.link||'',title:o.title||''});
+    domains.forEach(function(d){
+      if(hostMatch(o.link||'',d) && (pos[d]===null || p<pos[d].pos)) pos[d]={pos:p,url:o.link};
+    });
+  });
+  return {pos:pos,top:top};
+}
+function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+
+async function run(){
+  var c=readConfig(), jobs=buildJobs(c);
+  if(!c.localities.length||!c.types.length||!c.pattern){ say('Add a keyword pattern, at least one locality and one property type.',true); return; }
+  if(c.pattern.indexOf('{type}')<0||c.pattern.indexOf('{locality}')<0){ say('The keyword pattern needs both {type} and {locality}, so every property type and locality is searched.',true); return; }
+  if(!jobs.length){ say('None of the chosen property types can be searched for sale. Pick another type or switch to rent.',true); return; }
+  if(!c.my){ say('Add your own domain, for example 99acres.com.',true); return; }
+  if(!c.demo && !c.key){ say('Paste your Serper.dev API key, or tick the sample data option.',true); return; }
+  if(!c.demo){
+    var loc=c.location.toLowerCase(), tok=c.city.toLowerCase().split(' ')[0], cl2=curatedLocFor(c.city);
+    if(!loc){ say('Add a Google location, or click Find location, so the searches are made from the right place.',true); return; }
+    if(loc!=='india' && loc.indexOf(tok)<0 && !(cl2 && cl2.toLowerCase()===loc)){
+      say('The Google location (“'+c.location+'”) does not match the city (“'+c.city+'”). Click Find location, or type the right location, so the searches are made from the right place.',true); return;
+    }
+  }
+  saveSettings(c); say('');
+  var domains=[c.my].concat(c.comps);
+  S={cfg:c,jobs:jobs,domains:domains,my:c.my,results:new Array(jobs.length),done:0,demo:c.demo,date:new Date()};
+  running=true; stopFlag=false; var fatal=null, netFails=0;
+  $('#run').disabled=true; $('#stop').hidden=false; $('#empty').hidden=true;
+  $('#progressWrap').hidden=false; $('#report').hidden=true;
+  var next=0;
+  async function worker(){
+    while(!stopFlag && !fatal){
+      var i=next++; if(i>=jobs.length) return;
+      try{
+        var data = c.demo ? await demoSearch(jobs[i],c,domains) : await serper(jobs[i],c);
+        S.results[i]=analyse(data,domains); netFails=0;
+      }catch(e){
+        S.results[i]={error:e.message};
+        if(e.fatal) fatal=e;
+        if(e.net && ++netFails>=3) fatal=e;
+      }
+      S.done++;
+      $('#bar').style.width=(S.done/jobs.length*100)+'%';
+      $('#progressText').textContent='Checked '+S.done+' of '+jobs.length+' searches';
+      await sleep(c.demo?30:200);
+    }
+  }
+  await Promise.all([worker(),worker(),worker()]);
+  running=false; $('#run').disabled=false; $('#stop').hidden=true; $('#progressWrap').hidden=true;
+  if(fatal) say(fatal.message,true);
+  else if(stopFlag) say('Stopped. The report shows the searches finished so far.');
+  var finished=S.results.filter(function(r){ return r && !r.error; }).length;
+  if(finished===0){ $('#empty').hidden=false; if(!fatal) say('No search finished, so there is nothing to show yet.',true); return; }
+  render();
+}
+
+// ---------- report ----------
+function band(p){ return p==null?'bad':(p<=3?'good':'mid'); }
+function mine(r){ var x=r.pos[S.my]; return x?x.pos:null; }
+function bestRival(r){
+  var best=null;
+  S.domains.forEach(function(d){
+    if(d===S.my) return; var x=r.pos[d];
+    if(x && (!best||x.pos<best.pos)) best={d:d,pos:x.pos,url:x.url};
+  });
+  return best;
+}
+function render(){
+  var ok=[]; S.results.forEach(function(r,i){ if(r && !r.error) ok.push(i); });
+  var n=ok.length, top3=0, top10=0, none=0, sum=0, ranked=0;
+  ok.forEach(function(i){
+    var p=mine(S.results[i]);
+    if(p==null){ none++; } else { ranked++; sum+=p; if(p<=3) top3++; if(p<=10) top10++; }
+  });
+  var name=S.my;
+  $('#demoBanner').hidden=!S.demo;
+  var dt=S.date.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+  $('#checkedFrom').textContent = S.demo ? 'Sample data. These are not real rankings.' : 'Checked on '+dt+' from '+(S.cfg.location||'India')+', on Google desktop in English. Positions are counted among the normal (organic) results only, not ads or map listings.';
+  $('#headline').textContent = name+' is in the top 3 for '+top3+' of '+n+' searches and missing from the results for '+none+'.';
+  $('#stats').innerHTML =
+    '<div><dt>Searches checked</dt><dd>'+n+'</dd></div>'+
+    '<div><dt>Top 3</dt><dd>'+top3+'</dd></div>'+
+    '<div><dt>Top 10</dt><dd>'+top10+'</dd></div>'+
+    '<div><dt>Not in results</dt><dd>'+none+'</dd></div>'+
+    '<div><dt>Average position</dt><dd>'+(ranked?(sum/ranked).toFixed(1):'–')+'</dd></div>';
+  renderMap(); renderSov(ok); renderGaps(); renderTable();
+  $('#report').hidden=false;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function lookup(loc,col){
+  for(var i=0;i<S.jobs.length;i++){ if(S.jobs[i].locality===loc && S.jobs[i].col===col) return i; }
+  return -1;
+}
+function renderMap(){
+  var locs=[], cols=[], first={};
+  S.jobs.forEach(function(j){
+    if(locs.indexOf(j.locality)<0) locs.push(j.locality);
+    if(cols.indexOf(j.col)<0){ cols.push(j.col); first[j.col]=j; }
+  });
+  var both=S.cfg.intent==='both';
+  var h='<table class="map"><thead><tr><th></th>'+cols.map(function(c){
+    var j=first[c];
+    return '<th scope="col">'+esc(j.typeLabel)+(both?'<br><span class="sub">'+INTENT_LABEL[j.intent]+'</span>':'')+'</th>';
+  }).join('')+'</tr></thead><tbody>';
+  locs.forEach(function(l){
+    h+='<tr><th scope="row">'+esc(l)+'</th>';
+    cols.forEach(function(c){
+      var i=lookup(l,c), r=i>-1?S.results[i]:null, cls, txt, tip, j=first[c];
+      if(!r){ cls='none'; txt='–'; tip='Not checked'; }
+      else if(r.error){ cls='none'; txt='err'; tip=r.error; }
+      else {
+        var p=mine(r), br=bestRival(r);
+        cls=band(p); txt=p==null?'–':p;
+        tip=(p==null?S.my+' is not in the results':S.my+' is at position '+p)+(br?'. Best competitor: '+br.d+' at '+br.pos+'.':'.');
+      }
+      h+='<td><div class="cell '+cls+'" title="'+esc(tip)+'" aria-label="'+esc(l+', '+j.typeLabel+(both?' ('+INTENT_LABEL[j.intent]+')':'')+': '+tip)+'">'+esc(txt)+'</div></td>';
+    });
+    h+='</tr>';
+  });
+  $('#map').innerHTML=h+'</tbody></table>';
+}
+function renderSov(ok){
+  var tot={}, all=0;
+  S.domains.forEach(function(d){ tot[d]=0; });
+  ok.forEach(function(i){
+    S.domains.forEach(function(d){ var x=S.results[i].pos[d]; var w=weight(x?x.pos:null); tot[d]+=w; all+=w; });
+  });
+  var rows=S.domains.map(function(d){ return {d:d,pc:all?tot[d]/all*100:0}; }).sort(function(a,b){ return b.pc-a.pc; });
+  $('#sov').innerHTML=rows.map(function(r){
+    return '<li class="'+(r.d===S.my?'me':'')+'"><span class="nm">'+esc(r.d)+'</span><span class="track"><span class="fill" style="display:block;width:'+r.pc.toFixed(1)+'%"></span></span><span class="pc">'+r.pc.toFixed(0)+'%</span></li>';
+  }).join('');
+}
+function gapList(){
+  var out=[];
+  S.jobs.forEach(function(j,i){
+    var r=S.results[i]; if(!r||r.error) return;
+    var p=mine(r), br=bestRival(r); if(!br) return;
+    if(p==null) out.push({j:j,p:p,br:br,sev:1000-br.pos});
+    else if(p-br.pos>=3) out.push({j:j,p:p,br:br,sev:p-br.pos});
+  });
+  return out.sort(function(a,b){ return b.sev-a.sev; });
+}
+function renderGaps(){
+  var g=gapList();
+  if(!g.length){ $('#gaps').innerHTML='<p class="hint">No clear gaps found in this run.</p>'; return; }
+  var shown=g.slice(0,15);
+  var h='<table><thead><tr><th>Search</th><th>'+esc(S.my)+'</th><th>Best competitor</th><th>Competitor position</th></tr></thead><tbody>';
+  shown.forEach(function(x){
+    h+='<tr><td>'+esc(x.j.q)+'</td><td><span class="pill '+band(x.p)+'">'+(x.p==null?'Missing':x.p)+'</span></td><td>'+esc(x.br.d)+'</td><td>'+x.br.pos+'</td></tr>';
+  });
+  h+='</tbody></table>';
+  if(g.length>shown.length) h+='<p class="hint" style="margin-top:10px">Showing 15 of '+g.length+'. The CSV has every search.</p>';
+  $('#gaps').innerHTML=h;
+}
+function pathOf(u){ try{ var x=new URL(u); return x.pathname+x.search; }catch(e){ return u; } }
+var KEYS='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function uule(name){
+  if(!name || name.length>=KEYS.length || /[^\x20-\x7E]/.test(name)) return '';
+  return 'w+CAIQICI'+KEYS.charAt(name.length)+btoa(name).replace(/=+$/,'');
+}
+function googleUrl(q){
+  var u=uule(S.cfg.location);
+  return 'https://www.google.com/search?q='+encodeURIComponent(q)+'&gl=in&hl=en&pws=0'+(u?'&uule='+encodeURIComponent(u):'');
+}
+function topHtml(j,r){
+  if(S.demo) return 'sample';
+  var items=(r.top||[]).map(function(t){
+    return '<li><b>'+t.pos+'.</b> '+esc(t.host)+'<br><a href="'+esc(t.link)+'" target="_blank" rel="noopener">'+esc(t.title||t.link)+'</a></li>';
+  }).join('');
+  return '<details><summary>View</summary><ul class="top">'+items+'<li><a href="'+esc(googleUrl(j.q))+'" target="_blank" rel="noopener">Open this search in Google</a></li></ul></details>';
+}
+function renderTable(){
+  var h='<table><thead><tr><th>Search</th>'+S.domains.map(function(d){ return '<th>'+esc(d)+'</th>'; }).join('')+'<th>'+esc(S.my)+' page</th><th>Results Google returned</th></tr></thead><tbody>';
+  S.jobs.forEach(function(j,i){
+    var r=S.results[i]; if(!r) return;
+    h+='<tr><td>'+esc(j.q)+'</td>';
+    if(r.error){ h+='<td colspan="'+(S.domains.length+2)+'">'+esc(r.error)+'</td></tr>'; return; }
+    S.domains.forEach(function(d){
+      var x=r.pos[d]; h+='<td><span class="pill '+(x?band(x.pos):'none')+'">'+(x?x.pos:'–')+'</span></td>';
+    });
+    var m=r.pos[S.my];
+    h+='<td>'+(m?(S.demo?'sample page':'<a class="path" href="'+esc(m.url)+'" target="_blank" rel="noopener" title="'+esc(m.url)+'">'+esc(pathOf(m.url))+'</a>'):'')+'</td>';
+    h+='<td>'+topHtml(j,r)+'</td></tr>';
+  });
+  $('#table').innerHTML=h+'</tbody></table>';
+}
+
+// ---------- CSV ----------
+function csvCell(v){ v=v==null?'':String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+function exportCsv(){
+  if(!S) return;
+  var head=['search','locality','property type','intent'];
+  S.domains.forEach(function(d){ head.push(d+' position'); head.push(d+' url'); });
+  head.push('best competitor'); head.push('best competitor position'); head.push('site at position 1'); head.push('google location'); head.push('checked on');
+  var rows=[head];
+  S.jobs.forEach(function(j,i){
+    var r=S.results[i]; if(!r) return;
+    var row=[j.q,j.locality,j.typeLabel,INTENT_LABEL[j.intent]];
+    if(r.error){ S.domains.forEach(function(){ row.push('error'); row.push(''); }); row.push(''); row.push(''); row.push(''); row.push(S.cfg.location); row.push(''); }
+    else {
+      S.domains.forEach(function(d){ var x=r.pos[d]; row.push(x?x.pos:''); row.push(x&&!S.demo?x.url:''); });
+      var br=bestRival(r); row.push(br?br.d:''); row.push(br?br.pos:''); row.push(r.top&&r.top[0]&&!S.demo?r.top[0].host:''); row.push(S.demo?'':S.cfg.location); row.push(S.date.toISOString().slice(0,10));
+    }
+    rows.push(row);
+  });
+  var csv=rows.map(function(r){ return r.map(csvCell).join(','); }).join('\n');
+  var d=S.date, stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=(S.demo?'sample-':'')+'locality-rank-map-'+stamp+'.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ---------- wiring ----------
+$('#intent').addEventListener('change',updateEstimate);
+['#city','#pattern','#localities','#depth'].forEach(function(s){ $(s).addEventListener('input',updateEstimate); });
+$('#types').addEventListener('change',updateEstimate);
+$('#findLoc').addEventListener('click',findLocation);
+$('#city').addEventListener('change',cityChanged);
+$('#run').addEventListener('click',run);
+$('#stop').addEventListener('click',function(){ stopFlag=true; });
+$('#export').addEventListener('click',exportCsv);
+loadSettings(); updateEstimate();
+})();
+</script>
+</body>
+</html>
